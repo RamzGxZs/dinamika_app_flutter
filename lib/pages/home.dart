@@ -1,5 +1,12 @@
+import 'dart:convert';
+import 'package:dinamika_app_flutter/func/currentcy_formater.dart';
+import 'package:dinamika_app_flutter/func/formatted_date.dart';
+import 'package:dinamika_app_flutter/widgets/chart.dart';
+import 'package:dinamika_app_flutter/widgets/sales_card.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:dinamika_app_flutter/widgets/modern_app_bar.dart';
+import 'package:http/http.dart' as http;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -9,54 +16,57 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  bool _showSearch = false;
-  final _searchCtrl = TextEditingController();
-  final _searchFocus = FocusNode();
-  final List<String> _dummyData = const [
-    'Home page',
-    'Transaction page',
-    'Recaps page',
-    'Settings page',
-  ];
+  String? range = 'Daily';
+  String? period = 'Current';
 
-  @override
-  void initState() {
-    super.initState();
-    _searchFocus.addListener(() {
-      if (!_searchFocus.hasFocus && _showSearch) {
-        _toggleSearch(false);
-      }
+  List<String> nameRange = ['Daily', 'Monthly', 'Yearly'];
+  List<String> namePeriod = ['Current', 'All'];
+  Map<String, dynamic> data = {};
+  bool loading = false;
+
+  Future<void> fetchData() async {
+    setState(() {
+      loading = true;
     });
-  }
+    final url =
+        'https://dinamikapos.vercel.app/api/recaps/get?range=${range!.toLowerCase()}&scope=${period!.toLowerCase()}';
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    _searchFocus.dispose();
-    super.dispose();
-  }
+    if (kDebugMode) print("Fetching: $url");
 
-  void _toggleSearch(bool value) {
-    setState(() => _showSearch = value);
-    if (value) {
-      Future.microtask(() => _searchFocus.requestFocus());
+    final response = await http.get(Uri.parse(url));
+
+    if (response.statusCode == 200) {
+      final decoded = json.decode(response.body);
+      setState(() {
+        data = decoded;
+        loading = false;
+      });
+
+      if (kDebugMode) {
+        // print("=== DATA FETCHED ===");
+        // print(decoded);
+        // print(data);
+      }
     } else {
-      _searchCtrl.clear();
-      FocusScope.of(context).unfocus();
+      throw Exception("Error Fetching Data: ${response.statusCode}");
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  void initState() {
+    super.initState();
+    fetchData();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: ModernAppBar(
         title: 'Home',
         subtitle: 'Welcome back,',
         actions: [
           IconButton(
-            onPressed: () => _toggleSearch(true),
+            onPressed: () => {},
             icon: const Icon(Icons.search),
             tooltip: 'Search',
           ),
@@ -65,90 +75,114 @@ class _HomePageState extends State<HomePage> {
             icon: const Icon(Icons.notifications_none),
             tooltip: 'Notifications',
           ),
-          if (_showSearch)
-            IconButton(
-              onPressed: () => _toggleSearch(false),
-              icon: const Icon(Icons.close),
-              tooltip: 'Close search',
-            ),
         ],
-        bottom: _showSearch
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(64),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    focusNode: _searchFocus,
-                    decoration: InputDecoration(
-                      hintText: 'Search anything...',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest,
-                      border: OutlineInputBorder(
-                        borderSide: BorderSide.none,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                      ),
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (q) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text('Search: $q')));
-                    },
-                    onTapOutside: (_) => _toggleSearch(false),
-                    onChanged: (_) => setState(() {}),
+      ),
+      body: Container(
+        padding: EdgeInsets.all(16),
+        child: ListView(
+          primary: true,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Sales Summary",
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              )
-            : null,
-      ),
-      body: _showSearch
-          ? _buildSearchResults()
-          : Container(
-            padding: EdgeInsets.all(8),
-            child: Column(
-              spacing: 16,
-              children: [
-                Column(
+                const SizedBox(height: 4),
+                Text(
+                  // ignore: prefer_interpolation_to_compose_strings
+                  '$range | $period | ${loading ? '......' : formattedDate(data['availableRange']['start']) + ' - ' + formattedDate(data['availableRange']['end'])}',
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  spacing: 16,
                   children: [
-                    Text("dawpawldp")
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: range,
+                        decoration: const InputDecoration(
+                          // label: Text('Range'),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: nameRange.map((item) {
+                          return DropdownMenuItem<String>(
+                            value: item,
+                            child: Text(item),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            range = value;
+                            fetchData();
+                          });
+                        },
+                      ),
+                    ),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: period,
+                        decoration: const InputDecoration(
+                          // label: Text('Period'),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: namePeriod.map((item) {
+                          return DropdownMenuItem<String>(
+                            value: item,
+                            child: Text(item),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            period = value;
+                          });
+                          fetchData();
+                        },
+                      ),
+                    ),
                   ],
-                )
+                ),
+                const SizedBox(height: 16),
+                Column(
+                  spacing: 16,
+                  children: [
+                    salesCard(
+                      title: 'Total Sales',
+                      totalFormatted: loading
+                          ? '........'
+                          : currentcy(data['summary']['totalSales'].toDouble()),
+                      subtitle:
+                          'Transaction:  ${loading ? '-' : data['summary']['totalTransactions']}',
+                    ),
+                    salesCard(
+                      title: 'Average total reciept',
+                      totalFormatted: loading
+                          ? '........'
+                          : currentcy(
+                              data['summary']['averageTicket'].toDouble(),
+                            ),
+                      subtitle: 'Average reciept of $range',
+                    ),
+                    salesChart(
+                      data: loading ? [] : data['data'],
+                      loading: loading,
+                    ),
+                  ],
+                ),
               ],
             ),
-          ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          fetchData();
+        },
+        child: Icon(Icons.refresh),
+      ),
     );
-  }
-
-  Widget _buildSearchResults() {
-    final results = _dummyData
-        .where(
-          (item) => item.toLowerCase().contains(_searchCtrl.text.toLowerCase()),
-        )
-        .toList();
-
-    return results.isEmpty
-        ? const Center(child: Text('No results'))
-        : ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            itemBuilder: (context, index) => ListTile(
-              title: Text(results[index]),
-              leading: const Icon(Icons.search),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Selected: ${results[index]}')),
-                );
-              },
-            ),
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemCount: results.length,
-          );
   }
 }

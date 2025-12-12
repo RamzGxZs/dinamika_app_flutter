@@ -4,8 +4,15 @@ import 'package:dinamika_app_flutter/pages/settings.dart';
 import 'package:dinamika_app_flutter/pages/home.dart';
 // import 'package:dinamika_app_flutter/pages/login.dart';
 import 'package:dinamika_app_flutter/pages/transaction.dart';
+import 'package:intl/date_symbol_data_local.dart';
+// import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID', null);
+  await Hive.initFlutter();
+  await Hive.openBox('cacheBox');
   runApp(const MyApp());
 }
 
@@ -19,12 +26,12 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: Colors.indigo,
+        colorSchemeSeed: Colors.indigo[950],
         brightness: Brightness.light,
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: Colors.indigo,
+        colorSchemeSeed: Colors.indigo[950],
         brightness: Brightness.dark,
       ),
       themeMode: ThemeMode.system,
